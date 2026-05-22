@@ -1,25 +1,27 @@
-# src/__init__.py
+import os
+
+from flask import Flask
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
 
 
-from flask import Flask, jsonify
-from flask_restx import Resource, Api
+def create_app(script_info=None):
+    app = Flask(__name__)
 
+    app_settings = os.getenv("APP_SETTINGS")
+    app.config.from_object(app_settings)
 
-# instantiate the app
-app = Flask(__name__)
+    db.init_app(app)
 
-api = Api(app)
+    from src.api.ping import ping_blueprint
+    from src.api.users import users_blueprint
 
-# set config
-app.config.from_object('src.config.DevelopmentConfig')
+    app.register_blueprint(ping_blueprint)
+    app.register_blueprint(users_blueprint)
 
+    @app.shell_context_processor
+    def ctx():
+        return {"app": app, "db": db}
 
-class Ping(Resource):
-    def get(self):
-        return {
-            'status': 'success',
-            'message': 'pong!'
-        }
-
-
-api.add_resource(Ping, '/ping')
+    return app
