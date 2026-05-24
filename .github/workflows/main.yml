@@ -38,6 +38,7 @@ jobs:
           DATABASE_TEST_URL: postgresql://postgres:postgres@localhost:5432/api_test
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/api_test
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          FLASK_ENV: development
         run: python -m pytest "src/tests" -p no:warnings --cov="src"
 
       - name: Run Flake8
