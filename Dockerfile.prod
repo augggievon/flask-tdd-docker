@@ -1,16 +1,58 @@
-FROM python:3.12.0-slim-bookworm
+###########
+# BUILDER #
+###########
+
+FROM python:3.12.0-slim-bookworm as builder
+
 WORKDIR /usr/src/app
+
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+
+RUN apt-get update \
+  && apt-get -y install gcc postgresql \
+  && apt-get clean
+
+RUN pip install --upgrade pip
+COPY ./requirements.txt .
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir /usr/src/app/wheels -r requirements.txt
+
+COPY . .
+RUN pip install black==23.11.0 flake8==6.1.0 isort==5.12.0
+RUN flake8 src
+RUN black src --check
+RUN isort src --check-only
+
+
+#########
+# FINAL #
+#########
+
+FROM python:3.12.0-slim-bookworm
+
+WORKDIR /usr/src/app
+
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
 ENV FLASK_DEBUG 0
 ENV FLASK_ENV production
 ENV APP_SETTINGS src.config.ProductionConfig
+
+ARG SECRET_KEY
+ENV SECRET_KEY $SECRET_KEY
+
 RUN apt-get update \
-  && apt-get -y install netcat-traditional gcc postgresql \
+  && apt-get -y install gcc postgresql \
   && apt-get clean
-COPY ./requirements.txt .
-RUN pip install -r requirements.txt
+
+COPY --from=builder /usr/src/app/wheels /wheels
+COPY --from=builder /usr/src/app/requirements.txt .
+RUN pip install --upgrade pip
+RUN pip install --no-cache /wheels/*
+
 COPY . .
+
 RUN adduser --disabled-password myuser
 USER myuser
+
 CMD gunicorn --bind 0.0.0.0:$PORT manage:app
